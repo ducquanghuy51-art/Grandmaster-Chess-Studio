@@ -1,0 +1,6 @@
+{
+  "name": "Grandmaster Chess Studio",
+  "description": "Ứng dụng Cờ Vua cao cấp chuẩn FIDE với 4 chủ đề bàn cờ, 3 bộ quân SVG tùy biến toàn phổ màu, âm thanh Web Audio API, lịch sử du hành thời gian và trí tuệ nhân tạo cấp Đại kiện tướng.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
