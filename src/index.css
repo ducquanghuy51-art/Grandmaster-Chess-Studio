@@ -167,9 +167,7 @@ body {
   .title-screen > div { padding-block: 0; }
   .title-screen > div > div:first-child > * { margin-bottom: 14px; }
   .title-screen svg.w-full { max-width: min(300px, 70vw); }
-  .game-shell > div:first-child button { min-width: 42px; min-height: 42px; }
 }
-.game-shell > div:first-child { flex-shrink: 0; }
 .studio-arena {
   min-height: 0;
   grid-template: "settings board analysis" minmax(0, 1fr) / 290px minmax(0, 1fr) 320px;
@@ -317,10 +315,7 @@ body {
   [data-testid=chess-board] { padding: 4px; }
 }
 @media (max-width: 740px), (max-height: 500px) {
-  .game-shell > div:first-child { padding: 4px 10px; gap: 4px; }
-  .game-shell > div:first-child button span, .studio-mobile-nav button svg { display: none; }
-  .game-shell > div:first-child button { justify-content: center; }
-  .game-shell > div:first-child button svg { width: 18px; height: 18px; }
+  .studio-mobile-nav button svg { display: none; }
   .studio-mobile-nav button { font-size: 12px; }
   .hint-card h2 { font-size: 12px; }
   .library-card [role=tab] svg { display: none; }
@@ -346,4 +341,77 @@ body {
   .hint-detail { height: 58px; margin-top: 0; padding: 6px; }
   .library-card [role=tablist] { padding: 2px; }
   .library-content { padding: 8px; }
+}
+
+.match-header {
+  width: min(100%, 1440px);
+  margin-inline: auto;
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px clamp(10px, 2vw, 24px) 8px;
+  gap: 8px;
+}
+.match-brand {
+  font-size: clamp(14px, 1.35vw, 18px);
+  letter-spacing: .07em;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.match-header nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.match-header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-width: 44px;
+  gap: 7px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color .18s, color .18s, transform .14s;
+}
+.match-header svg { width: 18px; height: 18px; stroke-width: 1.8; }
+.match-header button:active { transform: scale(.96); }
+.match-header button:disabled { opacity: .45; cursor: default; }
+.match-header button:focus-visible { outline: 2px solid var(--bar-accent); }
+.match-header button:hover { background-color: var(--bar-bg); }
+.match-header .pause-control {
+  width: 108px;
+  color: var(--bar-accent);
+  background: var(--bar-bg);
+  border: 1px solid var(--bar-border);
+}
+.match-header .pause-control[data-resume=true] {
+  color: var(--bar-ink);
+  background: var(--bar-accent);
+  border-color: transparent;
+}
+.studio-arena { transition: opacity .2s ease; }
+.studio-arena[inert] { opacity: .64; }
+@media (max-width: 940px) {
+  .match-brand span { display: none; }
+  .match-header button { padding-inline: 8px; }
+}
+@media (max-width: 680px) {
+  .match-header button:not(.pause-control) span { display: none; }
+}
+@media (max-width: 470px) {
+  .match-brand { display: none; }
+  .match-header nav { width: 100%; justify-content: space-between; gap: 0; }
+}
+@media (max-height: 500px) {
+  .match-header { padding-block: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .match-header button, .studio-arena { transition: none; }
 }

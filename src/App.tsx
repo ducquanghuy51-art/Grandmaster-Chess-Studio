@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Color, Move, PieceSymbol, Square } from 'chess.js';
-import { Pause, Volume2, VolumeX, RotateCw, SlidersHorizontal, Sparkles, History } from 'lucide-react';
+import { Pause, Play, Home, RotateCcw, Volume2, VolumeX, RotateCw, SlidersHorizontal, Sparkles, History } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
@@ -35,7 +35,7 @@ import { StudioSidebar } from './components/StudioSidebar';
 import { CoachPanel } from './components/CoachPanel';
 import { PlayerStrip } from './components/PlayerStrip';
 import { TitleScreen } from './components/TitleScreen';
-import { GameOverModal, PauseModal } from './components/GameModals';
+import { GameOverModal } from './components/GameModals';
 import { FenPgnModal } from './components/FenPgnModal';
 
 const PREFS_STORAGE_KEY = 'grandmaster_chess_studio_prefs_v1';
@@ -170,7 +170,7 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [screen, saveSession]);
 
-  const pauseForBackground = useCallback(() => {
+  const pauseGame = useCallback(() => {
     saveSession();
     if (screen !== 'playing') return;
     aiRequestTokenRef.current++;
@@ -183,7 +183,7 @@ export default function App() {
 
   useEffect(() => {
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') pauseForBackground();
+      if (document.visibilityState === 'hidden') pauseGame();
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', saveSession);
@@ -191,7 +191,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', saveSession);
     };
-  }, [pauseForBackground, saveSession]);
+  }, [pauseGame, saveSession]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -199,7 +199,7 @@ export default function App() {
     const listeners: Array<{ remove: () => Promise<void> }> = [];
     const register = async () => {
       const state = await NativeApp.addListener('appStateChange', ({ isActive }) => {
-        if (!isActive) pauseForBackground();
+        if (!isActive) pauseGame();
       });
       const back = await NativeApp.addListener('backButton', () => {
         if (showFenPgnModal) setShowFenPgnModal(false);
@@ -214,7 +214,7 @@ export default function App() {
     };
     void register();
     return () => { disposed = true; listeners.forEach((listener) => void listener.remove()); };
-  }, [screen, mobilePanel, pendingPromotion, showFenPgnModal, pauseForBackground]);
+  }, [screen, mobilePanel, pendingPromotion, showFenPgnModal, pauseGame]);
 
   useEffect(() => {
     if (screen === 'playing') return;
@@ -906,7 +906,8 @@ export default function App() {
         onResumeGame={hasSession ? () => {
           const saved = latestSession.current;
           if (saved) setPrefs((prev) => ({ ...prev, ...saved.game }));
-          setScreen(snapshot.gameEnd ? 'gameover' : 'paused');
+          setDismissedGameOver(false);
+          setScreen(snapshot.gameEnd ? 'gameover' : 'playing');
         } : undefined}
       />
     );
@@ -935,11 +936,12 @@ export default function App() {
         side === 'w'
           ? Math.max(0, snapshot.captured.materialDiff)
           : Math.max(0, -snapshot.captured.materialDiff),
-      isActiveTurn: !snapshot.gameEnd && snapshot.turn === side,
+      isActiveTurn: screen === 'playing' && !snapshot.gameEnd && snapshot.turn === side,
       isThinking: isAi && aiThinking,
     };
   };
 
+  const paused = screen === 'paused';
   const topPlayer = getPlayerInfo(topColor);
   const bottomPlayer = getPlayerInfo(bottomColor);
 
@@ -952,87 +954,48 @@ export default function App() {
         color: theme.textPrimary,
       }}
     >
-      {/* Compact Game Shell Utility Strip (Zero marketing chrome) */}
-      <div
-        className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 pt-3 pb-2 flex items-center justify-between gap-4"
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <span
-            className="font-display text-xs sm:text-base font-bold tracking-wider whitespace-nowrap"
-            style={{ color: theme.textPrimary }}
-          >
-            <span className="sm:hidden">GRANDMASTER</span>
-            <span className="hidden sm:inline">GRANDMASTER CHESS STUDIO</span>
-          </span>
-          <span className="hidden md:inline text-xs whitespace-nowrap" style={{ color: theme.textMuted }}>
-            · {theme.name}
-          </span>
+      <header className="match-header" style={{
+        '--bar-bg': theme.surfaceBg, '--bar-border': theme.borderSubtle,
+        '--bar-accent': theme.accent, '--bar-ink': theme.accentText,
+      } as React.CSSProperties}>
+        <div className="match-brand font-display">
+          Grandmaster<span> Chess Studio</span>
         </div>
-
-        {/* Clear Labeled Utility Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setFlipped((v) => !v)}
-            aria-label="Xoay bàn cờ"
-            title="Xoay góc nhìn bàn cờ (Phím F)"
-            className="flex items-center gap-1.5 px-2 sm:px-3 h-8 sm:h-9 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-            style={{
-              backgroundColor: theme.surfaceBg,
-              color: theme.textPrimary,
-              border: `1px solid ${theme.borderSubtle}`,
-            }}
-          >
-            <RotateCw className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden">Xoay</span>
-            <span className="hidden sm:inline">Xoay bàn</span>
+        <nav aria-label="Điều khiển ván cờ">
+          <button type="button" aria-label="Xoay bàn cờ" title="Xoay bàn cờ (F)"
+            onClick={() => setFlipped(v => !v)}>
+            <RotateCw /><span>Xoay</span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => updatePrefs({ soundEnabled: !prefs.soundEnabled })}
-            aria-label={prefs.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-            aria-pressed={prefs.soundEnabled}
-            title="Bật hoặc tắt âm thanh (Phím M)"
-            className="flex items-center gap-1.5 px-2 sm:px-3 h-8 sm:h-9 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-            style={{
-              backgroundColor: prefs.soundEnabled ? theme.surfaceBg : theme.surfaceElevated,
-              color: prefs.soundEnabled ? theme.textPrimary : theme.textMuted,
-              border: `1px solid ${theme.borderSubtle}`,
-            }}
-          >
-            {prefs.soundEnabled ? (
-              <Volume2 className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="sm:hidden">{prefs.soundEnabled ? 'Loa' : 'Tắt'}</span>
-            <span className="hidden sm:inline">
-              {prefs.soundEnabled ? 'Âm thanh' : 'Tắt tiếng'}
-            </span>
+          <button type="button" aria-label="Âm thanh" aria-pressed={prefs.soundEnabled}
+            title={prefs.soundEnabled ? 'Tắt âm thanh (M)' : 'Bật âm thanh (M)'}
+            onClick={() => updatePrefs({ soundEnabled: !prefs.soundEnabled })}>
+            {prefs.soundEnabled ? <Volume2 /> : <VolumeX />}<span>Loa</span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => setScreen('paused')}
-            aria-label="Tạm dừng ván đấu"
-            title="Tạm dừng ván đấu (Esc / P)"
-            className="flex items-center gap-1.5 px-2 sm:px-3 h-8 sm:h-9 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-            style={{
-              backgroundColor: theme.surfaceBg,
-              color: theme.textPrimary,
-              border: `1px solid ${theme.borderSubtle}`,
-            }}
-          >
-            <Pause className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden">Dừng</span>
-            <span className="hidden sm:inline">Tạm dừng</span>
+          <button type="button" className="pause-control" data-resume={paused}
+            disabled={Boolean(snapshot.gameEnd)}
+            aria-label={paused ? 'Tiếp tục ván đấu' : 'Tạm dừng ván đấu'}
+            title={paused ? 'Tiếp tục (P)' : 'Tạm dừng (P)'}
+            onClick={() => paused ? setScreen('playing') : pauseGame()}>
+            {paused ? <Play fill="currentColor" /> : <Pause />}
+            <span>{paused ? 'Tiếp tục' : 'Dừng'}</span>
           </button>
-        </div>
-      </div>
+          <button type="button" aria-label="Chơi lại từ đầu" title="Chơi lại từ đầu"
+            onClick={() => startNewGame()}>
+            <RotateCcw /><span>Chơi lại</span>
+          </button>
+          <button type="button" aria-label="Về màn hình chính" title="Về màn hình chính"
+            onClick={() => {
+              saveSession();
+              clearSelection();
+              setScreen('title');
+            }}>
+            <Home /><span>Trang chủ</span>
+          </button>
+        </nav>
+      </header>
 
       {/* Main Responsive 3-Zone Chess Arena */}
-      <main style={{ '--dock-bg': theme.pageBg } as React.CSSProperties} data-panel={mobilePanel ?? "none"} className="studio-arena flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 pb-6 pt-1 grid grid-cols-1 gap-4 items-start">
+      <main inert={paused} style={{ '--dock-bg': theme.pageBg } as React.CSSProperties} data-panel={mobilePanel ?? "none"} className="studio-arena flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 pb-6 pt-1 grid grid-cols-1 gap-4 items-start">
         {/* Left Dock: Match Controls & Full-Spectrum Color Studio */}
         <div className={`studio-settings-dock ${mobilePanel === 'settings' ? 'panel-active' : ''}`}>
           <StudioSidebar
@@ -1146,7 +1109,7 @@ export default function App() {
         <nav className="studio-mobile-nav" aria-label="Công cụ ván đấu">
           <div className="studio-mobile-summary">
             <div><span>Ván đấu hiện tại</span><br />
-              <strong>{snapshot.gameEnd ? 'Đã kết thúc' : snapshot.turn === 'w' ? 'Trắng đi' : 'Đen đi'}</strong>
+              <strong>{paused ? 'Đã tạm dừng' : snapshot.gameEnd ? 'Đã kết thúc' : snapshot.turn === 'w' ? 'Trắng đi' : 'Đen đi'}</strong>
             </div>
             <span>{snapshot.lastMove ? `Nước cuối · ${snapshot.lastMove.san}` : 'Vị trí xuất phát'}</span>
           </div>
@@ -1213,22 +1176,6 @@ export default function App() {
           onImportFen={handleImportFen}
           onImportPgn={handleImportPgn}
           onClose={() => setShowFenPgnModal(false)}
-        />
-      )}
-
-      {/* Pause Modal */}
-      {screen === 'paused' && (
-        <PauseModal
-          theme={theme}
-          moveCount={snapshot.history.length}
-          opening={snapshot.opening}
-          onResume={() => setScreen('playing')}
-          onRestart={() => startNewGame()}
-          onBackToTitle={() => {
-            aiRequestTokenRef.current++;
-            setAiThinking(false);
-            setScreen('title');
-          }}
         />
       )}
 
