@@ -292,6 +292,17 @@ export class GameController {
    * Exports standard FIDE PGN with Seven Tag Roster, ECO/Opening metadata,
    * TimeControl header, optional custom starting FEN, and full SAN movetext.
    */
+  /** Export the entire timeline while preserving the currently reviewed position. */
+  public exportFullPgn(): string {
+    const ply = this.currentPly;
+    try {
+      this.currentPly = this.history.length;
+      return this.exportPgn();
+    } finally {
+      this.currentPly = ply;
+    }
+  }
+
   public exportPgn(meta?: PgnExportMeta): string {
     const snap = this.getSnapshot();
     const now = new Date();
@@ -372,7 +383,8 @@ export class GameController {
    * reconstructing full MoveRecord timeline for instant Undo/Redo & analysis.
    */
   public importPgn(
-    rawPgn: string
+    rawPgn: string,
+    allowEmpty = false
   ):
     | { ok: true; snapshot: GameSnapshot; headers: Record<string, string> }
     | { ok: false; error: string } {
@@ -430,7 +442,7 @@ export class GameController {
       this.currentPly = this.history.length;
       this.lastTurnTimestamp = Date.now();
 
-      if (this.history.length === 0 && startFen === INITIAL_FEN) {
+      if (!allowEmpty && this.history.length === 0 && startFen === INITIAL_FEN) {
         return {
           ok: false,
           error: 'Không tìm thấy nước đi hợp lệ nào trong biên bản PGN.',

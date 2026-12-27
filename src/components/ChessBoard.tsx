@@ -166,6 +166,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
           ? '0 20px 50px -15px rgba(0, 0, 0, 0.7)'
           : '0 18px 42px -18px rgba(30, 41, 59, 0.25)',
       }}
+      onContextMenu={(event) => event.preventDefault()}
       data-testid="chess-board"
     >
       {/* Floating Check Banner anchored above top rim so all 64 squares stay 100% unobstructed */}
@@ -309,7 +310,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 {/* Piece SVG */}
                 {piece && (
                   <div
-                    draggable={!disabled}
+                    draggable={!disabled && !window.matchMedia('(pointer: coarse)').matches}
                     onDragStart={(e) => {
                       if (disabled) return;
                       setDragFrom(sq);

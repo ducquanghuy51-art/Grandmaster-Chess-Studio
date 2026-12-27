@@ -9,12 +9,15 @@ import {
 } from '../types/chess';
 import { THEME_LIST, type BoardTheme } from '../themes/boardThemes';
 import { ChessPieceSvg } from './ChessPieceSvg';
+import type { MatchRecord } from '../engine/matchRecords';
 
 interface TitleScreenProps {
   prefs: StudioPreferences;
   theme: BoardTheme;
   onUpdatePrefs: (patch: Partial<StudioPreferences>) => void;
   onStartGame: () => void;
+  onResumeGame?: () => void;
+  records: MatchRecord[];
 }
 
 const PREVIEW_BOARD: Array<Array<{ type: PieceSymbol; color: Color } | null>> = [
@@ -71,10 +74,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   theme,
   onUpdatePrefs,
   onStartGame,
+  onResumeGame,
+  records,
 }) => {
   return (
     <main
-      className="min-h-screen w-full flex flex-col justify-between px-6 py-8 sm:px-10 lg:px-16 transition-colors duration-300"
+      className="title-screen w-full flex flex-col justify-between px-6 py-8 sm:px-10 lg:px-16 transition-colors duration-300"
       style={{
         backgroundColor: theme.pageBg,
         backgroundImage: theme.pageGradient,
@@ -387,8 +392,38 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </div>
           </div>
 
+          {records.length > 0 && (
+            <details className="rounded-xl p-3 text-sm max-w-lg"
+              style={{ backgroundColor: theme.surfaceBg, border: `1px solid ${theme.borderSubtle}` }}>
+              <summary className="cursor-pointer font-semibold" style={{ color: theme.textPrimary }}>
+                Kỷ lục · {records.length} ván
+              </summary>
+              <p className="mt-2" style={{ color: theme.textSecondary }}>
+                Đấu AI · {records.filter(r => r.result === 'win').length} thắng ·{' '}
+                {records.filter(r => r.result === 'draw' && r.mode === 'ai').length} hòa ·{' '}
+                {records.filter(r => r.result === 'loss').length} thua
+              </p>
+              <ul className="mt-2 space-y-1">
+                {records.slice(0, 5).map(r => (
+                  <li key={r.id} style={{ color: theme.textMuted }}>
+                    {new Date(r.completedAt).toLocaleDateString('vi-VN')} ·{' '}
+                    {{ win: 'Thắng', draw: 'Hòa', loss: 'Thua', white: 'Trắng thắng', black: 'Đen thắng' }[r.result]}
+                    {' · '}{r.mode === 'ai' ? 'Đấu AI' : 'Hai người'}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {/* Primary Action CTA */}
-          <div className="pt-1 flex items-center gap-4">
+          <div className="pt-1 flex flex-wrap items-center gap-3">
+            {onResumeGame && (
+              <button type="button" onClick={onResumeGame}
+                className="px-4 py-3 rounded-xl text-sm font-semibold"
+                style={{ backgroundColor: theme.surfaceElevated, color: theme.textPrimary,
+                  border: `1px solid ${theme.borderStrong}` }}>
+                Tiếp tục ván đã lưu
+              </button>
+            )}
             <button
               type="button"
               data-start="true"

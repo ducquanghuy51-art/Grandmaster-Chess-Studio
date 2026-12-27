@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Color, Move, PieceSymbol, Square } from 'chess.js';
-import { Pause, Volume2, VolumeX, RotateCw } from 'lucide-react';
+import { Pause, Volume2, VolumeX, RotateCw, SlidersHorizontal, Sparkles, History } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { App as NativeApp } from '@capacitor/app';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { loadSession, SESSION_KEY, type SavedSession } from './engine/gameSession';
+import { addRecord, loadRecords, newGameId, RECORDS_KEY, resultForMatch } from './engine/matchRecords';
 import {
   AI_DIFFICULTIES,
   TIME_CONTROLS,
@@ -78,17 +83,27 @@ function shouldAutostart(): boolean {
 }
 
 export default function App() {
-  const [prefs, setPrefs] = useState<StudioPreferences>(loadInitialPrefs);
+  const [boot] = useState(loadSession);
+  const [prefs, setPrefs] = useState<StudioPreferences>(() => ({
+    ...loadInitialPrefs(), ...(boot?.saved.game ?? {}),
+  }));
   const [screen, setScreen] = useState<GameScreenState>(() =>
-    shouldAutostart() ? 'playing' : 'title'
+    boot ? (boot.snapshot.gameEnd ? 'gameover' : 'paused') : shouldAutostart() ? 'playing' : 'title'
   );
-  const controllerRef = useRef<GameController>(new GameController());
+  const controllerRef = useRef<GameController>(boot?.controller ?? new GameController());
+  const [hasSession, setHasSession] = useState(Boolean(boot));
+  const [records, setRecords] = useState(loadRecords);
+  const gameIdRef = useRef(boot?.saved.gameId ?? newGameId());
+  const [mobilePanel, setMobilePanel] = useState<'settings' | 'coach' | 'history' | null>(() =>
+    window.matchMedia('(pointer: coarse) and (orientation: landscape) and (min-width: 700px)').matches
+      ? 'coach' : null
+  );
   const [snapshot, setSnapshot] = useState<GameSnapshot>(() =>
-    controllerRef.current.getSnapshot()
+    boot?.snapshot ?? controllerRef.current.getSnapshot()
   );
 
   const [flipped, setFlipped] = useState<boolean>(
-    () => prefs.gameMode === 'ai' && prefs.playerColor === 'b'
+    () => boot?.saved.flipped ?? (prefs.gameMode === 'ai' && prefs.playerColor === 'b')
   );
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   const [legalMoves, setLegalMoves] = useState<Move[]>([]);
@@ -105,7 +120,7 @@ export default function App() {
   const [activeEndgamePreset, setActiveEndgamePreset] = useState<EndgamePreset | null>(null);
   const [showFenPgnModal, setShowFenPgnModal] = useState(false);
   const [clocks, setClocks] = useState<ChessClockState>(() =>
-    createInitialClockState(prefs.timeControl)
+    boot?.saved.clocks ?? createInitialClockState(prefs.timeControl)
   );
   const lastLowTimeBeepSecRef = useRef<{ w: number; b: number }>({ w: 99, b: 99 });
 
@@ -115,6 +130,116 @@ export default function App() {
 
   const { requestBestMove, requestCoachAnalysis, stopSearch, engineSource } = useAIWorker();
   const theme = BOARD_THEMES[prefs.theme];
+  const fullPgn = useMemo(() => controllerRef.current.exportFullPgn(), [snapshot]);
+  const latestSession = useRef<SavedSession | null>(null);
+  if (screen !== 'title') {
+    latestSession.current = {
+      version: 1, gameId: gameIdRef.current, pgn: fullPgn, ply: snapshot.currentPly, clocks, flipped,
+      game: { gameMode: prefs.gameMode, playerColor: prefs.playerColor,
+        difficulty: prefs.difficulty, timeControl: prefs.timeControl },
+      ...(snapshot.gameEnd?.reason === 'timeout'
+        ? { timeoutLoser: clocks.whiteMs <= 0 ? 'w' as const : 'b' as const } : {}),
+    };
+  }
+
+  const saveSession = useCallback(() => {
+    try {
+      if (latestSession.current) localStorage.setItem(SESSION_KEY, JSON.stringify(latestSession.current));
+    } catch {
+      // Storage may be unavailable in private browser sessions.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (screen !== 'title') {
+      setHasSession(true);
+      saveSession();
+    }
+  }, [snapshot, prefs, flipped, screen, saveSession]);
+
+  useEffect(() => {
+    if (screen === 'title') return;
+    const timer = window.setInterval(saveSession, 1000);
+    return () => window.clearInterval(timer);
+  }, [screen, saveSession]);
+
+  const pauseForBackground = useCallback(() => {
+    saveSession();
+    if (screen !== 'playing') return;
+    aiRequestTokenRef.current++;
+    coachRequestTokenRef.current++;
+    stopSearch();
+    setAiThinking(false);
+    setAnalyzingCoach(false);
+    setScreen('paused');
+  }, [screen, saveSession, stopSearch]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') pauseForBackground();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', saveSession);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', saveSession);
+    };
+  }, [pauseForBackground, saveSession]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let disposed = false;
+    const listeners: Array<{ remove: () => Promise<void> }> = [];
+    const register = async () => {
+      const state = await NativeApp.addListener('appStateChange', ({ isActive }) => {
+        if (!isActive) pauseForBackground();
+      });
+      const back = await NativeApp.addListener('backButton', () => {
+        if (showFenPgnModal) setShowFenPgnModal(false);
+        else if (pendingPromotion) setPendingPromotion(null);
+        else if (screen === 'playing') setScreen('paused');
+        else if (screen === 'paused' || screen === 'gameover') setScreen('title');
+        else void NativeApp.minimizeApp();
+      });
+      if (disposed) { await state.remove(); await back.remove(); }
+      else listeners.push(state, back);
+    };
+    void register();
+    return () => { disposed = true; listeners.forEach((listener) => void listener.remove()); };
+  }, [screen, pendingPromotion, showFenPgnModal, pauseForBackground]);
+
+  useEffect(() => {
+    if (screen === 'playing') return;
+    aiRequestTokenRef.current++;
+    coachRequestTokenRef.current++;
+    stopSearch();
+    setAiThinking(false);
+    setAnalyzingCoach(false);
+  }, [screen, stopSearch]);
+
+  useEffect(() => {
+    if (screen !== 'gameover' || !snapshot.gameEnd) return;
+    const winner = snapshot.gameEnd.winner;
+    setRecords((previous) => {
+      const next = addRecord(previous, {
+        id: gameIdRef.current, completedAt: Date.now(), mode: prefs.gameMode,
+        difficulty: prefs.difficulty, winner, plies: snapshot.currentPly,
+        result: resultForMatch(prefs.gameMode, prefs.playerColor, winner),
+      });
+      if (next !== previous) {
+        try { localStorage.setItem(RECORDS_KEY, JSON.stringify(next)); } catch { /* Storage unavailable */ }
+      }
+      return next;
+    });
+  }, [screen, snapshot.gameEnd, snapshot.currentPly, prefs.gameMode, prefs.playerColor, prefs.difficulty]);
+
+  const giveHaptic = useCallback((ended: boolean, won: boolean) => {
+    if (!Capacitor.isNativePlatform()) return;
+    const feedback = ended
+      ? Haptics.notification({ type: won ? NotificationType.Success : NotificationType.Warning })
+      : Haptics.impact({ style: ImpactStyle.Light });
+    void feedback.catch(() => {});
+  }, []);
 
   // Mirror screen state onto document.body.dataset.state for Game Shell compliance
   useEffect(() => {
@@ -228,6 +353,7 @@ export default function App() {
       }
 
       resetClocksForControl(nextTimeControl);
+      gameIdRef.current = newGameId();
       const fresh = controllerRef.current.reset();
       setSnapshot(fresh);
       setFlipped(nextMode === 'ai' && nextColor === 'b');
@@ -265,6 +391,7 @@ export default function App() {
       }));
 
       resetClocksForControl(prefs.timeControl);
+      gameIdRef.current = newGameId();
       const fresh = controllerRef.current.reset(preset.fen);
       setSnapshot(fresh);
       setFlipped(nextColor === 'b');
@@ -285,6 +412,7 @@ export default function App() {
       clearSelection();
 
       resetClocksForControl(prefs.timeControl);
+      gameIdRef.current = newGameId();
       const fresh = controllerRef.current.loadOpeningLine(entry.moves);
       setSnapshot(fresh);
       setFlipped(prefs.gameMode === 'ai' && prefs.playerColor === 'b');
@@ -307,6 +435,7 @@ export default function App() {
       setActiveEndgamePreset(null);
       clearSelection();
       resetClocksForControl(prefs.timeControl);
+      gameIdRef.current = newGameId();
       setSnapshot(res.snapshot);
       setScreen(res.snapshot.gameEnd ? 'gameover' : 'playing');
       return { ok: true };
@@ -328,6 +457,7 @@ export default function App() {
       setActiveEndgamePreset(null);
       clearSelection();
       resetClocksForControl(prefs.timeControl);
+      gameIdRef.current = newGameId();
       setSnapshot(res.snapshot);
       setScreen(res.snapshot.gameEnd ? 'gameover' : 'playing');
       return { ok: true };
@@ -361,13 +491,15 @@ export default function App() {
       setDismissedGameOver(false);
       setSnapshot(result.snapshot);
       playMoveAudio(result.move, result.snapshot, prefs.gameMode, prefs.playerColor);
+      giveHaptic(Boolean(result.snapshot.gameEnd),
+        result.snapshot.gameEnd?.winner === prefs.playerColor);
 
       if (result.snapshot.gameEnd) {
         setScreen('gameover');
       }
       return true;
     },
-    [clearSelection, playMoveAudio, prefs.gameMode, prefs.playerColor, prefs.timeControl]
+    [clearSelection, giveHaptic, playMoveAudio, prefs.gameMode, prefs.playerColor, prefs.timeControl]
   );
 
   // High-precision FIDE Tournament Clock ticker (pauses cleanly when paused, inspecting history, or modal open)
@@ -428,6 +560,7 @@ export default function App() {
     stopSearch();
     setAiThinking(false);
     const flaggedSnap = controllerRef.current.flagTimeout(loser);
+    giveHaptic(true, flaggedSnap.gameEnd?.winner === prefs.playerColor);
     setSnapshot(flaggedSnap);
     setScreen('gameover');
 
@@ -443,6 +576,7 @@ export default function App() {
   }, [
     clocks.blackMs,
     clocks.whiteMs,
+    giveHaptic,
     prefs.gameMode,
     prefs.playerColor,
     prefs.timeControl,
@@ -617,6 +751,7 @@ export default function App() {
 
     return () => {
       window.clearTimeout(timer);
+      aiRequestTokenRef.current++;
     };
   }, [
     commitMove,
@@ -754,6 +889,12 @@ export default function App() {
         theme={theme}
         onUpdatePrefs={updatePrefs}
         onStartGame={handleStartFromTitle}
+        records={records}
+        onResumeGame={hasSession ? () => {
+          const saved = latestSession.current;
+          if (saved) setPrefs((prev) => ({ ...prev, ...saved.game }));
+          setScreen(snapshot.gameEnd ? 'gameover' : 'paused');
+        } : undefined}
       />
     );
   }
@@ -878,9 +1019,9 @@ export default function App() {
       </div>
 
       {/* Main Responsive 3-Zone Chess Arena */}
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 pb-6 pt-1 grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)_320px] gap-4 lg:gap-5 items-start">
+      <main className="studio-arena flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 pb-6 pt-1 grid grid-cols-1 gap-4 items-start">
         {/* Left Dock: Match Controls & Full-Spectrum Color Studio */}
-        <div className="order-3 lg:order-1">
+        <div className={`studio-settings-dock ${mobilePanel === 'settings' ? 'panel-active' : ''}`}>
           <StudioSidebar
             prefs={prefs}
             theme={theme}
@@ -893,7 +1034,7 @@ export default function App() {
         </div>
 
         {/* Center Focal Anchor: Player Bars + Eval Bar + 8x8 Chessboard */}
-        <div className="order-1 lg:order-2 flex flex-col items-center w-full">
+        <div className="studio-board-column flex flex-col items-center w-full">
           <div className="w-full max-w-[650px] space-y-2.5">
             {/* Top Player Strip (+ FIDE Tournament Clock when timed) */}
             <PlayerStrip
@@ -989,7 +1130,26 @@ export default function App() {
         </div>
 
         {/* Right Dock: Paired ECO Opening & Endgame Library, Coach Insights & Move History */}
-        <div className="order-2 lg:order-3 flex flex-col gap-4">
+        <nav className="studio-mobile-nav" aria-label="Công cụ ván đấu">
+          <div className="studio-mobile-summary">
+            <div><span>Ván đấu hiện tại</span><br />
+              <strong>{snapshot.gameEnd ? 'Đã kết thúc' : snapshot.turn === 'w' ? 'Trắng đi' : 'Đen đi'}</strong>
+            </div>
+            <span>{snapshot.lastMove ? `Nước cuối · ${snapshot.lastMove.san}` : 'Vị trí xuất phát'}</span>
+          </div>
+          {([
+            ['settings', SlidersHorizontal, 'Thiết lập'],
+            ['coach', Sparkles, 'Phân tích'],
+            ['history', History, 'Biên bản'],
+          ] as const).map(([id, Icon, label]) => (
+            <button key={id} type="button" aria-pressed={mobilePanel === id}
+              onClick={() => setMobilePanel((current) => current === id ? null : id)}>
+              <Icon size={17} aria-hidden="true" /><span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="studio-analysis-dock flex flex-col gap-4">
+          <div className={`studio-coach-panel ${mobilePanel === 'coach' ? 'panel-active' : ''}`}>
           <CoachPanel
             phase={snapshot.phase}
             opening={snapshot.opening}
@@ -1007,6 +1167,8 @@ export default function App() {
             onStartEndgame={startEndgamePreset}
           />
 
+          </div>
+          <div className={`studio-history-panel ${mobilePanel === 'history' ? 'panel-active' : ''}`}>
           <MoveHistoryPanel
             history={snapshot.history}
             currentPly={snapshot.currentPly}
@@ -1021,6 +1183,7 @@ export default function App() {
             onOpenFenPgn={() => setShowFenPgnModal(true)}
             isAiMode={prefs.gameMode === 'ai'}
           />
+          </div>
         </div>
       </main>
 
