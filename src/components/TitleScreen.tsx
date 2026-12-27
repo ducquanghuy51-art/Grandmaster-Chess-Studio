@@ -1,6 +1,7 @@
+import { StudioSetup, StudioStartActions, StudioRecordSummary } from './StudioUI';
+import { studioColors } from '../studioColors';
 import React from 'react';
 import type { Color, PieceSymbol } from 'chess.js';
-import { Play } from 'lucide-react';
 import {
   AI_DIFFICULTIES,
   type AIDifficultyId,
@@ -162,283 +163,23 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </p>
           </div>
 
-          {/* Concise Pre-Game Configuration: Board Style First, Mode & Difficulty Below (Zero Layout Jump) */}
-          <div className="space-y-4 max-w-lg">
-            {/* 1. Instant Theme Preview Switcher (Always Top & Fixed) */}
-            <div className="space-y-1.5">
-              <span className="text-xs font-medium" style={{ color: theme.textMuted }}>
-                Phong cách bàn cờ
-              </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {THEME_LIST.map((t) => {
-                  const active = prefs.theme === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => onUpdatePrefs({ theme: t.id as ThemeId })}
-                      aria-pressed={active}
-                      className="flex flex-col gap-1.5 px-2.5 py-2 rounded-lg text-left transition-colors duration-200 cursor-pointer"
-                      style={{
-                        backgroundColor: active ? theme.accentSoft : theme.surfaceBg,
-                        border: `1px solid ${active ? theme.accent : theme.borderSubtle}`,
-                      }}
-                    >
-                      <div className="flex items-center gap-1" aria-hidden="true">
-                        {t.previewSwatches.map((hex, i) => (
-                          <span
-                            key={i}
-                            className="w-3.5 h-3.5 rounded-sm border"
-                            style={{
-                              backgroundColor: hex,
-                              borderColor: theme.borderStrong,
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <span
-                        className="text-[11px] font-semibold truncate"
-                        style={{ color: active ? theme.accent : theme.textPrimary }}
-                      >
-                        {t.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 2. Mode & Side Row (Smooth Crossfade on Secondary Slot) */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <span className="text-xs font-medium" style={{ color: theme.textMuted }}>
-                  Chế độ đấu
-                </span>
-                <div
-                  className="grid grid-cols-2 p-1 rounded-lg gap-1"
-                  style={{
-                    backgroundColor: theme.surfaceBg,
-                    border: `1px solid ${theme.borderSubtle}`,
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onUpdatePrefs({ gameMode: 'ai' })}
-                    aria-pressed={prefs.gameMode === 'ai'}
-                    className="py-1.5 px-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors duration-200 cursor-pointer"
-                    style={{
-                      backgroundColor: prefs.gameMode === 'ai' ? theme.accent : 'transparent',
-                      color: prefs.gameMode === 'ai' ? theme.accentText : theme.textSecondary,
-                    }}
-                  >
-                    Đấu AI
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onUpdatePrefs({ gameMode: 'pvp' })}
-                    aria-pressed={prefs.gameMode === 'pvp'}
-                    className="py-1.5 px-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors duration-200 cursor-pointer"
-                    style={{
-                      backgroundColor: prefs.gameMode === 'pvp' ? theme.accent : 'transparent',
-                      color: prefs.gameMode === 'pvp' ? theme.accentText : theme.textSecondary,
-                    }}
-                  >
-                    2 Người
-                  </button>
-                </div>
-              </div>
-
-              {/* Overlapping Fixed-Height Secondary Slot (Zero Jump + Soft Fade) */}
-              <div className="grid">
-                <div
-                  className={`col-start-1 row-start-1 space-y-1.5 transition-all duration-300 ease-out ${
-                    prefs.gameMode === 'ai'
-                      ? 'opacity-100 translate-y-0'
-                      : 'opacity-0 translate-y-0.5 pointer-events-none select-none'
-                  }`}
-                  aria-hidden={prefs.gameMode !== 'ai'}
-                >
-                  <span className="text-xs font-medium" style={{ color: theme.textMuted }}>
-                    Cầm quân
-                  </span>
-                  <div
-                    className="grid grid-cols-2 p-1 rounded-lg gap-1"
-                    style={{
-                      backgroundColor: theme.surfaceBg,
-                      border: `1px solid ${theme.borderSubtle}`,
-                    }}
-                  >
-                    <button
-                      type="button"
-                      tabIndex={prefs.gameMode === 'ai' ? 0 : -1}
-                      onClick={() => onUpdatePrefs({ playerColor: 'w' })}
-                      aria-pressed={prefs.playerColor === 'w'}
-                      className="py-1.5 px-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors duration-200 cursor-pointer"
-                      style={{
-                        backgroundColor: prefs.playerColor === 'w' ? theme.accent : 'transparent',
-                        color: prefs.playerColor === 'w' ? theme.accentText : theme.textSecondary,
-                      }}
-                    >
-                      Trắng
-                    </button>
-                    <button
-                      type="button"
-                      tabIndex={prefs.gameMode === 'ai' ? 0 : -1}
-                      onClick={() => onUpdatePrefs({ playerColor: 'b' })}
-                      aria-pressed={prefs.playerColor === 'b'}
-                      className="py-1.5 px-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors duration-200 cursor-pointer"
-                      style={{
-                        backgroundColor: prefs.playerColor === 'b' ? theme.accent : 'transparent',
-                        color: prefs.playerColor === 'b' ? theme.accentText : theme.textSecondary,
-                      }}
-                    >
-                      Đen
-                    </button>
-                  </div>
-                </div>
-
-                <div
-                  className={`col-start-1 row-start-1 space-y-1.5 transition-all duration-300 ease-out ${
-                    prefs.gameMode === 'pvp'
-                      ? 'opacity-100 translate-y-0'
-                      : 'opacity-0 -translate-y-0.5 pointer-events-none select-none'
-                  }`}
-                  aria-hidden={prefs.gameMode !== 'pvp'}
-                >
-                  <span className="text-xs font-medium" style={{ color: theme.textMuted }}>
-                    Thể thức
-                  </span>
-                  <div
-                    className="h-[38px] px-3 rounded-lg flex items-center text-xs font-medium"
-                    style={{
-                      backgroundColor: theme.surfaceBg,
-                      border: `1px solid ${theme.borderSubtle}`,
-                      color: theme.textSecondary,
-                    }}
-                  >
-                    Pass &amp; Play trực tiếp
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 3. Bottom Slot: AI Elo Tier Selector vs 2-Player Info (Overlapping Grid = 0px Jump + Soft 300ms Crossfade) */}
-            <div className="grid">
-              <div
-                className={`col-start-1 row-start-1 space-y-1.5 transition-all duration-300 ease-out ${
-                  prefs.gameMode === 'ai'
-                    ? 'opacity-100 translate-y-0'
-                    : 'opacity-0 translate-y-1 pointer-events-none select-none'
-                }`}
-                aria-hidden={prefs.gameMode !== 'ai'}
-              >
-                <span className="text-xs font-medium" style={{ color: theme.textMuted }}>
-                  Cấp độ Stockfish 19
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {DIFFICULTY_IDS.map((id) => {
-                    const cfg = AI_DIFFICULTIES[id];
-                    const active = prefs.difficulty === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        tabIndex={prefs.gameMode === 'ai' ? 0 : -1}
-                        onClick={() => onUpdatePrefs({ difficulty: id })}
-                        aria-pressed={active}
-                        className="px-2.5 py-2 rounded-lg text-left transition-colors duration-200 cursor-pointer"
-                        style={{
-                          backgroundColor: active ? theme.accentSoft : theme.surfaceBg,
-                          border: `1px solid ${active ? theme.accent : theme.borderSubtle}`,
-                        }}
-                      >
-                        <div
-                          className="text-xs font-semibold whitespace-nowrap"
-                          style={{ color: active ? theme.accent : theme.textPrimary }}
-                        >
-                          {cfg.label}
-                        </div>
-                        <div className="text-[11px] font-mono-tabular" style={{ color: theme.textMuted }}>
-                          {cfg.eloLabel}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div
-                className={`col-start-1 row-start-1 flex flex-col justify-center space-y-1.5 transition-all duration-300 ease-out ${
-                  prefs.gameMode === 'pvp'
-                    ? 'opacity-100 translate-y-0'
-                    : 'opacity-0 -translate-y-1 pointer-events-none select-none'
-                }`}
-                aria-hidden={prefs.gameMode !== 'pvp'}
-              >
-                <span className="text-xs font-medium" style={{ color: theme.textMuted }}>
-                  Chế độ đối kháng trực tiếp
-                </span>
-                <div
-                  className="px-3.5 py-2.5 rounded-lg flex items-center text-xs leading-relaxed"
-                  style={{
-                    backgroundColor: theme.surfaceBg,
-                    border: `1px solid ${theme.borderSubtle}`,
-                    color: theme.textSecondary,
-                  }}
-                >
-                  Hai người chơi luân phiên đi quân Trắng &amp; Đen trên cùng thiết bị theo luật FIDE, hỗ trợ xoay bàn nhanh (F) và cố vấn Stockfish 19.
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {records.length > 0 && (
-            <details className="rounded-xl p-3 text-sm max-w-lg"
-              style={{ backgroundColor: theme.surfaceBg, border: `1px solid ${theme.borderSubtle}` }}>
-              <summary className="cursor-pointer font-semibold" style={{ color: theme.textPrimary }}>
-                Kỷ lục · {records.length} ván
-              </summary>
-              <p className="mt-2" style={{ color: theme.textSecondary }}>
-                Đấu AI · {records.filter(r => r.result === 'win').length} thắng ·{' '}
-                {records.filter(r => r.result === 'draw' && r.mode === 'ai').length} hòa ·{' '}
-                {records.filter(r => r.result === 'loss').length} thua
-              </p>
-              <ul className="mt-2 space-y-1">
-                {records.slice(0, 5).map(r => (
-                  <li key={r.id} style={{ color: theme.textMuted }}>
-                    {new Date(r.completedAt).toLocaleDateString('vi-VN')} ·{' '}
-                    {{ win: 'Thắng', draw: 'Hòa', loss: 'Thua', white: 'Trắng thắng', black: 'Đen thắng' }[r.result]}
-                    {' · '}{r.mode === 'ai' ? 'Đấu AI' : 'Hai người'}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {/* Primary Action CTA */}
-          <div className="pt-1 flex flex-wrap items-center gap-3">
-            {onResumeGame && (
-              <button type="button" onClick={onResumeGame}
-                className="px-4 py-3 rounded-xl text-sm font-semibold"
-                style={{ backgroundColor: theme.surfaceElevated, color: theme.textPrimary,
-                  border: `1px solid ${theme.borderStrong}` }}>
-                Tiếp tục ván đã lưu
-              </button>
-            )}
-            <button
-              type="button"
-              data-start="true"
-              onClick={onStartGame}
-              className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl text-sm font-bold tracking-wide transition-transform hover:scale-[1.02] active:scale-[0.99] whitespace-nowrap cursor-pointer"
-              style={{
-                backgroundColor: theme.accent,
-                color: theme.accentText,
-                boxShadow: `0 12px 32px -8px ${theme.accent}`,
-              }}
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>Bắt đầu ván đấu</span>
-            </button>
-          </div>
+          <StudioSetup<ThemeId, Color, AIDifficultyId> colors={studioColors(theme)}
+            themes={THEME_LIST.map(t => ({ id: t.id as ThemeId, label: t.name, swatches: t.previewSwatches }))}
+            themeId={prefs.theme} onTheme={id => onUpdatePrefs({ theme: id })}
+            mode={prefs.gameMode} onMode={gameMode => onUpdatePrefs({ gameMode })}
+            sides={[{ id: 'w', label: 'Trắng' }, { id: 'b', label: 'Đen' }]}
+            side={prefs.playerColor} onSide={playerColor => onUpdatePrefs({ playerColor })}
+            difficulties={DIFFICULTY_IDS.map(id => ({ id, label: AI_DIFFICULTIES[id].label, detail: AI_DIFFICULTIES[id].eloLabel }))}
+            difficulty={prefs.difficulty} onDifficulty={difficulty => onUpdatePrefs({ difficulty })} />
+          <StudioRecordSummary colors={studioColors(theme)}
+            wins={records.filter(r => r.mode === 'ai' && r.result === 'win').length}
+            draws={records.filter(r => r.mode === 'ai' && r.result === 'draw').length}
+            losses={records.filter(r => r.mode === 'ai' && r.result === 'loss').length}
+            entries={records.slice(0, 5).map(r => ({ id: r.id,
+              label: new Date(r.completedAt).toLocaleDateString('vi-VN'),
+              detail: ({ win: 'Thắng', draw: 'Hòa', loss: 'Thua', white: 'Trắng thắng', black: 'Đen thắng' }[r.result]) + ' · ' + (r.mode === 'ai' ? 'Đấu AI' : 'Hai người') }))}
+          />
+          <StudioStartActions colors={studioColors(theme)} onResume={onResumeGame} onNew={onStartGame} />
         </div>
 
         {/* Right Region: Live Themed Chessboard Showcase Centerpiece (Ruy Lopez Position) */}

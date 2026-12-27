@@ -919,14 +919,15 @@ export default function App() {
   const getPlayerInfo = (side: Color) => {
     const isAi = prefs.gameMode === 'ai' && side !== prefs.playerColor;
     const diffCfg = AI_DIFFICULTIES[prefs.difficulty];
+    const lastSideMove = [...snapshot.history.slice(0, snapshot.currentPly)].reverse().find(move => move.color === side);
     return {
       name: isAi
-        ? `Stockfish 19 (${diffCfg.label})`
+        ? `AI · ${diffCfg.label}`
         : prefs.gameMode === 'ai'
           ? 'Bạn'
           : side === 'w'
-            ? 'Người chơi 1'
-            : 'Người chơi 2',
+            ? 'Người chơi Trắng'
+            : 'Người chơi Đen',
       subtitle: isAi ? diffCfg.eloLabel : side === 'w' ? 'Quân Trắng' : 'Quân Đen',
       pieceColor: side === 'w' ? prefs.pieceColors.white : prefs.pieceColors.black,
       capturedColor: side === 'w' ? prefs.pieceColors.black : prefs.pieceColors.white,
@@ -937,6 +938,7 @@ export default function App() {
           : Math.max(0, -snapshot.captured.materialDiff),
       isActiveTurn: screen === 'playing' && !snapshot.gameEnd && snapshot.turn === side,
       isThinking: isAi && aiThinking,
+      lastMoveThinkMs: lastSideMove?.thinkTimeMs,
     };
   };
 
@@ -983,6 +985,7 @@ export default function App() {
               pieceStyle={prefs.pieceStyle}
               isActiveTurn={topPlayer.isActiveTurn}
               isThinking={topPlayer.isThinking}
+              lastMoveThinkMs={topPlayer.lastMoveThinkMs}
               clockMs={
                 TIME_CONTROLS[prefs.timeControl]?.initialMs > 0
                   ? topColor === 'w'
@@ -1051,6 +1054,7 @@ export default function App() {
               pieceStyle={prefs.pieceStyle}
               isActiveTurn={bottomPlayer.isActiveTurn}
               isThinking={bottomPlayer.isThinking}
+              lastMoveThinkMs={bottomPlayer.lastMoveThinkMs}
               clockMs={
                 TIME_CONTROLS[prefs.timeControl]?.initialMs > 0
                   ? bottomColor === 'w'
