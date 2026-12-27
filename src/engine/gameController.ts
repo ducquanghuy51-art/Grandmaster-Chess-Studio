@@ -70,7 +70,8 @@ export class GameController {
   private currentPly = 0;
   private startFen = INITIAL_FEN;
   private lastTurnTimestamp = Date.now();
-  private timeoutEnd: GameEndInfo | null = null;
+  private declaredEnd: GameEndInfo | null = null;
+  private declaredAtPly = 0;
 
   constructor(initialFen = INITIAL_FEN) {
     this.startFen = initialFen;
@@ -81,7 +82,7 @@ export class GameController {
     this.startFen = initialFen;
     this.history = [];
     this.currentPly = 0;
-    this.timeoutEnd = null;
+    this.declaredEnd = null;
     this.lastTurnTimestamp = Date.now();
     return this.getSnapshot();
   }
@@ -162,6 +163,7 @@ export class GameController {
     promotion?: PieceSymbol,
     nowMs = Date.now()
   ): { move: MoveRecord; snapshot: GameSnapshot } | null {
+    if (this.declaredEnd && this.currentPly === this.declaredAtPly) return null;
     const chess = this.getChessAtCurrentPly();
     let applied: Move | null = null;
     try {
@@ -176,7 +178,7 @@ export class GameController {
     if (this.currentPly < this.history.length) {
       this.history = this.history.slice(0, this.currentPly);
     }
-    this.timeoutEnd = null;
+    this.declaredEnd = null;
 
     const ply = this.history.length + 1;
     const thinkTimeMs = Math.max(100, nowMs - this.lastTurnTimestamp);
@@ -238,6 +240,7 @@ export class GameController {
    * has only a bare King (zero mating material), the result is a draw instead of a win.
    */
   public flagTimeout(loserColor: Color): GameSnapshot {
+    this.declaredAtPly = this.currentPly;
     const chess = this.getChessAtCurrentPly();
     const winnerColor: Color = loserColor === 'w' ? 'b' : 'w';
 
@@ -254,7 +257,7 @@ export class GameController {
     }
 
     if (!winnerHasMaterial) {
-      this.timeoutEnd = {
+      this.declaredEnd = {
         reason: 'timeout',
         winner: null,
         headline: 'Hòa Cờ — Hết Giờ Nhưng Thiếu Lực Lượng',
@@ -264,7 +267,7 @@ export class GameController {
             : 'Quân Đen hết giờ nhưng Quân Trắng không đủ lực lượng chiếu hết (Luật FIDE).',
       };
     } else {
-      this.timeoutEnd = {
+      this.declaredEnd = {
         reason: 'timeout',
         winner: winnerColor,
         headline:
@@ -279,6 +282,34 @@ export class GameController {
     }
 
     return this.getSnapshot();
+  }
+
+  /** Record a voluntary result at the current position. Reviewing earlier moves remains possible. */
+  public resign(loser: Color): GameSnapshot {
+    if (this.getSnapshot().gameEnd) return this.getSnapshot();
+    const winner: Color = loser === 'w' ? 'b' : 'w';
+    this.declaredAtPly = this.currentPly;
+    this.declaredEnd = {
+      reason: 'resign', winner,
+      headline: winner === 'w' ? 'Quân Trắng Chiến Thắng!' : 'Quân Đen Chiến Thắng!',
+      subtitle: loser === 'w' ? 'Quân Trắng xin nhận thua.' : 'Quân Đen xin nhận thua.',
+    };
+    return this.getSnapshot();
+  }
+
+  public agreeDraw(): GameSnapshot {
+    if (this.getSnapshot().gameEnd) return this.getSnapshot();
+    this.declaredAtPly = this.currentPly;
+    this.declaredEnd = {
+      reason: 'draw', winner: null, headline: 'Ván Đấu Hòa',
+      subtitle: 'Hai bên đồng ý hòa cờ.',
+    };
+    return this.getSnapshot();
+  }
+
+  public getManualResult(): { reason: 'resign' | 'draw'; winner: Color | null; ply: number } | null {
+    if (!this.declaredEnd || !['resign', 'draw'].includes(this.declaredEnd.reason)) return null;
+    return { reason: this.declaredEnd.reason as 'resign' | 'draw', winner: this.declaredEnd.winner, ply: this.declaredAtPly };
   }
 
   /**
@@ -482,7 +513,7 @@ export class GameController {
     const activeHistory = this.history.slice(0, this.currentPly);
     const lastMove = this.currentPly > 0 ? this.history[this.currentPly - 1] : null;
     const checkInfo = getCheckInfo(chess);
-    const gameEnd = this.timeoutEnd ?? this.computeGameEnd(chess);
+    const gameEnd = (this.currentPly === this.declaredAtPly ? this.declaredEnd : null) ?? this.computeGameEnd(chess);
     const isCustomPosition = this.startFen !== INITIAL_FEN;
     const opening = isCustomPosition ? null : detectOpening(activeHistory.map((m) => m.san));
     const phase = detectGamePhase(chess, this.currentPly, Boolean(opening));

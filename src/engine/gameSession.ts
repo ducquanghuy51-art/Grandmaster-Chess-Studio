@@ -1,4 +1,5 @@
 import { GameController } from './gameController';
+import type { Color } from 'chess.js';
 import type { ChessClockState } from './clockUtils';
 import { AI_DIFFICULTIES, TIME_CONTROLS, type StudioPreferences } from '../types/chess';
 
@@ -13,6 +14,8 @@ export interface SavedSession {
   game: Pick<StudioPreferences, 'gameMode' | 'playerColor' | 'difficulty' | 'timeControl'>;
   flipped: boolean;
   timeoutLoser?: 'w' | 'b';
+  elapsedClocks?: ChessClockState;
+  manualResult?: { reason: 'resign' | 'draw'; winner: Color | null; ply: number };
 }
 
 export function restoreSession(raw: string | null) {
@@ -34,6 +37,14 @@ export function restoreSession(raw: string | null) {
     let snapshot = controller.goToPly(saved.ply);
     if (saved.timeoutLoser === 'w' || saved.timeoutLoser === 'b') {
       snapshot = controller.flagTimeout(saved.timeoutLoser);
+    }
+    const result = saved.manualResult;
+    if (result && Number.isInteger(result.ply) && result.ply >= 0 && result.ply <= imported.snapshot.history.length &&
+      (result.reason === 'draw' || (result.reason === 'resign' && (result.winner === 'w' || result.winner === 'b')))) {
+      controller.goToPly(result.ply);
+      if (result.reason === 'draw') controller.agreeDraw();
+      else controller.resign(result.winner === 'w' ? 'b' : 'w');
+      snapshot = controller.goToPly(saved.ply);
     }
     return { saved, controller, snapshot };
   } catch {

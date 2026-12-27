@@ -280,6 +280,7 @@ export interface GameEndInfo {
     | 'fifty-move-rule'
     | 'insufficient-material'
     | 'timeout'
+    | 'resign'
     | 'draw';
   winner: Color | null;
   headline: string;

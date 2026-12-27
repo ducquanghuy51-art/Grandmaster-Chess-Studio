@@ -1,3 +1,5 @@
+import { Handshake, Flag } from 'lucide-react';
+import { MatchDecisionModal } from './components/MatchDecisionModal';
 import { StudioHeader, StudioShell } from './components/StudioShell';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Color, Move, PieceSymbol, Square } from 'chess.js';
@@ -55,7 +57,7 @@ const DEFAULT_PREFS: StudioPreferences = {
   difficulty: 'club',
   gameMode: 'ai',
   playerColor: 'w',
-  timeControl: 'unlimited',
+  timeControl: 'rapid-15-10',
 };
 
 function loadInitialPrefs(): StudioPreferences {
@@ -128,6 +130,8 @@ export default function App() {
   const [clocks, setClocks] = useState<ChessClockState>(() =>
     boot?.saved.clocks ?? createInitialClockState(prefs.timeControl)
   );
+  const [elapsedClocks, setElapsedClocks] = useState<ChessClockState>(() => boot?.saved.elapsedClocks ?? { whiteMs: 0, blackMs: 0 });
+  const [decision, setDecision] = useState<'draw' | 'resign' | null>(null);
   const lastLowTimeBeepSecRef = useRef<{ w: number; b: number }>({ w: 99, b: 99 });
 
   // Version tokens to cancel stale async worker responses after undo/reset
@@ -140,7 +144,8 @@ export default function App() {
   const latestSession = useRef<SavedSession | null>(null);
   if (screen !== 'title') {
     latestSession.current = {
-      version: 1, gameId: gameIdRef.current, pgn: fullPgn, ply: snapshot.currentPly, clocks, flipped,
+      version: 1, gameId: gameIdRef.current, pgn: fullPgn, ply: snapshot.currentPly, clocks, elapsedClocks, flipped,
+      manualResult: controllerRef.current.getManualResult() ?? undefined,
       game: { gameMode: prefs.gameMode, playerColor: prefs.playerColor,
         difficulty: prefs.difficulty, timeControl: prefs.timeControl },
       ...(snapshot.gameEnd?.reason === 'timeout'
@@ -325,6 +330,7 @@ export default function App() {
 
   const resetClocksForControl = useCallback((tc: TimeControlId) => {
     setClocks(createInitialClockState(tc));
+    setElapsedClocks({ whiteMs: 0, blackMs: 0 });
     lastLowTimeBeepSecRef.current = { w: 99, b: 99 };
   }, []);
 
@@ -517,9 +523,9 @@ export default function App() {
   // High-precision FIDE Tournament Clock ticker (pauses cleanly when paused, inspecting history, or modal open)
   useEffect(() => {
     const tcCfg = TIME_CONTROLS[prefs.timeControl];
-    if (!tcCfg || tcCfg.initialMs <= 0) return;
+    if (!tcCfg) return;
     if (screen !== 'playing') return;
-    if (snapshot.gameEnd || snapshot.isViewingHistory || showFenPgnModal) return;
+    if (snapshot.gameEnd || snapshot.isViewingHistory || showFenPgnModal || decision) return;
 
     const activeSide = snapshot.turn;
     let lastTick = performance.now();
@@ -529,6 +535,11 @@ export default function App() {
       const delta = Math.max(0, now - lastTick);
       lastTick = now;
 
+      if (tcCfg.initialMs <= 0) {
+        setElapsedClocks(prev => ({ ...prev, [activeSide === 'w' ? 'whiteMs' : 'blackMs']:
+          prev[activeSide === 'w' ? 'whiteMs' : 'blackMs'] + delta }));
+        return;
+      }
       setClocks((prev) => {
         const key = activeSide === 'w' ? 'whiteMs' : 'blackMs';
         const remaining = Math.max(0, prev[key] - delta);
@@ -551,6 +562,7 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, [
     prefs.timeControl,
+    decision,
     screen,
     showFenPgnModal,
     snapshot.gameEnd,
@@ -724,7 +736,7 @@ export default function App() {
 
   // Orchestrate AI Move when it is AI's turn on the latest ply
   useEffect(() => {
-    if (screen !== 'playing') return;
+    if (screen !== 'playing' || decision) return;
     if (prefs.gameMode !== 'ai') return;
     if (snapshot.gameEnd) return;
     if (snapshot.isViewingHistory) return;
@@ -767,6 +779,7 @@ export default function App() {
     };
   }, [
     commitMove,
+    decision,
     prefs.difficulty,
     prefs.gameMode,
     prefs.playerColor,
@@ -833,6 +846,11 @@ export default function App() {
         return;
       }
 
+      if (decision) {
+        if (e.key === 'Escape') { e.preventDefault(); setDecision(null); }
+        return;
+      }
+
       if (screen === 'title') {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -888,6 +906,7 @@ export default function App() {
     pendingPromotion,
     prefs.soundEnabled,
     screen,
+    decision,
     showFenPgnModal,
     snapshot.history.length,
     updatePrefs,
@@ -942,6 +961,28 @@ export default function App() {
     };
   };
 
+  const openDecision = (kind: 'draw' | 'resign') => {
+    if (screen !== 'playing' || snapshot.gameEnd || snapshot.isViewingHistory) return;
+    aiRequestTokenRef.current++;
+    coachRequestTokenRef.current++;
+    stopSearch();
+    setAiThinking(false);
+    setAnalyzingCoach(false);
+    setDecision(kind);
+  };
+  const confirmDecision = () => {
+    if (!decision) return;
+    const loser: Color = prefs.gameMode === 'ai' ? prefs.playerColor : snapshot.turn;
+    const next = decision === 'draw' ? controllerRef.current.agreeDraw() : controllerRef.current.resign(loser);
+    setDecision(null);
+    clearSelection();
+    setSnapshot(next);
+    setDismissedGameOver(false);
+    setScreen('gameover');
+    soundEngine.playGameOver(decision === 'draw' ? 'draw' : prefs.gameMode === 'ai' ? 'loss' : 'win');
+    giveHaptic(true, decision !== 'draw' && prefs.gameMode === 'pvp');
+  };
+
   const shellTheme = { surface: theme.surfaceBg, border: theme.borderSubtle, accent: theme.accent, ink: theme.accentText, text: theme.textPrimary, page: theme.pageBg };
   const paused = screen === 'paused';
   const topPlayer = getPlayerInfo(topColor);
@@ -986,6 +1027,8 @@ export default function App() {
               isActiveTurn={topPlayer.isActiveTurn}
               isThinking={topPlayer.isThinking}
               lastMoveThinkMs={topPlayer.lastMoveThinkMs}
+              elapsedMs={topColor === 'w' ? elapsedClocks.whiteMs : elapsedClocks.blackMs}
+              status={paused ? 'Tạm dừng' : snapshot.gameEnd ? 'Đã kết thúc' : undefined}
               clockMs={
                 TIME_CONTROLS[prefs.timeControl]?.initialMs > 0
                   ? topColor === 'w'
@@ -1055,6 +1098,8 @@ export default function App() {
               isActiveTurn={bottomPlayer.isActiveTurn}
               isThinking={bottomPlayer.isThinking}
               lastMoveThinkMs={bottomPlayer.lastMoveThinkMs}
+              elapsedMs={bottomColor === 'w' ? elapsedClocks.whiteMs : elapsedClocks.blackMs}
+              status={paused ? 'Tạm dừng' : snapshot.gameEnd ? 'Đã kết thúc' : undefined}
               clockMs={
                 TIME_CONTROLS[prefs.timeControl]?.initialMs > 0
                   ? bottomColor === 'w'
@@ -1064,6 +1109,12 @@ export default function App() {
               }
               clockIncrementSec={Math.round((TIME_CONTROLS[prefs.timeControl]?.incrementMs ?? 0) / 1000)}
               theme={theme}
+              extra={snapshot.gameEnd ? <button type="button" className="su-result" onClick={() => {
+                setDismissedGameOver(false); setScreen('gameover');
+              }}>Kết quả</button> : <div className="su-match-actions">
+                <button type="button" disabled={paused || snapshot.isViewingHistory} onClick={() => openDecision('draw')} aria-label="Cầu hòa"><Handshake/> <span>Hòa</span></button>
+                <button type="button" disabled={paused || snapshot.isViewingHistory} onClick={() => openDecision('resign')} aria-label="Nhận thua"><Flag/> <span>Thua</span></button>
+              </div>}
             />
           </div>}
         analysis={<CoachPanel
@@ -1112,6 +1163,9 @@ export default function App() {
           onClose={() => setShowFenPgnModal(false)}
         />
       )}
+
+      {decision && <MatchDecisionModal kind={decision} theme={theme}
+        onCancel={() => setDecision(null)} onConfirm={confirmDecision} />}
 
       {/* Game Over Modal (Checkmate / Stalemate / FIDE Draw) */}
       {screen === 'gameover' && snapshot.gameEnd && !dismissedGameOver && (

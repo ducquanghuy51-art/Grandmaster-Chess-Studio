@@ -5,7 +5,8 @@
 ## Tính năng
 
 - Đấu với AI ở bốn cấp độ hoặc hai người trên cùng thiết bị.
-- Đồng hồ tự do, siêu chớp, chớp và nhanh, có cộng giờ theo cấu hình.
+- Đồng hồ tự do đếm thời gian đã dùng cho từng bên. Các chế độ siêu chớp, chớp và nhanh đếm thời gian còn lại, có cộng giờ theo cấu hình. Ván mới mặc định 15 phút + 10 giây.
+- Thanh người chơi hiển thị Đến lượt đi hoặc Đang chờ. Dùng Hòa hoặc Thua để kết thúc ván sau khi xác nhận. Khi đấu AI, đề nghị hòa được chấp nhận ngay.
 - Phân tích Stockfish trong Web Worker, gợi ý, thư viện khai cuộc/tàn cuộc, xoay bàn, hoàn tác và xem lại nước đi.
 - Nhập và xuất FEN/PGN, tùy chọn màu quân, chủ đề, âm thanh và độ khó.
 - Chạm quân rồi chạm ô đích trên màn hình cảm ứng. Có rung nhẹ khi đi quân và khi kết thúc ván trên thiết bị hỗ trợ.

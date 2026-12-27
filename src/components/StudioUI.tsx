@@ -13,10 +13,10 @@ function variables(c: StudioColors): CSSProperties {
 }
 
 export function StudioPlayerBar({ colors, badge, name, subtitle, details, active, thinking, clock, increment,
-  timeState = 'normal', clockLabel, extra, testId }: {
+  timeState = 'normal', clockLabel, clockKind, status, extra, testId }: {
   colors: StudioColors; badge: ReactNode; name: string; subtitle: string; details: ReactNode;
   active: boolean; thinking?: boolean; clock: string; increment?: number;
-  timeState?: 'normal' | 'low' | 'critical'; clockLabel: string; extra?: ReactNode; testId?: string;
+  timeState?: 'normal' | 'low' | 'critical'; clockLabel: string; clockKind?: 'elapsed'; status?: string; extra?: ReactNode; testId?: string;
 }) {
   return <div className="su-player" style={variables(colors)} data-active={active} data-time={timeState} data-testid={testId}>
     <div className="su-player-identity">
@@ -26,10 +26,10 @@ export function StudioPlayerBar({ colors, badge, name, subtitle, details, active
     </div>
     <div className="su-player-controls">
       {extra}
-      <span className="su-turn">{thinking ? 'Đang suy nghĩ…' : active ? 'Đến lượt đi' : 'Đang chờ'}</span>
+      <span className="su-turn">{status ?? (thinking ? 'Đang suy nghĩ…' : active ? 'Đến lượt đi' : 'Đang chờ')}</span>
       <div className="su-clock" aria-label={clockLabel}>
         {timeState === 'critical' ? <AlertTriangle aria-hidden="true"/> : <Clock aria-hidden="true"/>}
-        <strong>{clock}</strong>{Boolean(increment && increment > 0) && <small>+{increment}</small>}
+        {clockKind === 'elapsed' && <small>Đã dùng</small>}<strong>{clock}</strong>{Boolean(increment && increment > 0) && <small>+{increment}</small>}
       </div>
     </div>
   </div>;

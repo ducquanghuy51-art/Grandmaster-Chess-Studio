@@ -42,3 +42,13 @@ export function formatClockMs(rawMs: number): string {
   const seconds = totalSeconds % 60;
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 }
+
+/** Wall time spent on each side while the game is running in untimed mode. */
+export function formatElapsedMs(ms: number): string {
+  const seconds = Math.floor(Math.max(0, ms) / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  const mmss = String(minutes).padStart(2, '0') + ':' + String(remainder).padStart(2, '0');
+  return hours ? hours + ':' + mmss : mmss;
+}
