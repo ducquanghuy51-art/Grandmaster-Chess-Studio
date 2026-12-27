@@ -98,6 +98,13 @@ export default function App() {
     window.matchMedia('(pointer: coarse) and (orientation: landscape) and (min-width: 700px)').matches
       ? 'coach' : null
   );
+  useEffect(() => {
+    const compact = window.matchMedia('(orientation: portrait), (max-width: 599px)');
+    const onResize = () => setMobilePanel(compact.matches ? null : 'coach');
+    compact.addEventListener('change', onResize);
+    return () => compact.removeEventListener('change', onResize);
+  }, []);
+
   const [snapshot, setSnapshot] = useState<GameSnapshot>(() =>
     boot?.snapshot ?? controllerRef.current.getSnapshot()
   );
@@ -197,6 +204,7 @@ export default function App() {
       const back = await NativeApp.addListener('backButton', () => {
         if (showFenPgnModal) setShowFenPgnModal(false);
         else if (pendingPromotion) setPendingPromotion(null);
+        else if (screen === 'playing' && mobilePanel && window.matchMedia('(orientation: portrait), (max-width: 599px)').matches) setMobilePanel(null);
         else if (screen === 'playing') setScreen('paused');
         else if (screen === 'paused' || screen === 'gameover') setScreen('title');
         else void NativeApp.minimizeApp();
@@ -206,7 +214,7 @@ export default function App() {
     };
     void register();
     return () => { disposed = true; listeners.forEach((listener) => void listener.remove()); };
-  }, [screen, pendingPromotion, showFenPgnModal, pauseForBackground]);
+  }, [screen, mobilePanel, pendingPromotion, showFenPgnModal, pauseForBackground]);
 
   useEffect(() => {
     if (screen === 'playing') return;
@@ -353,6 +361,7 @@ export default function App() {
       }
 
       resetClocksForControl(nextTimeControl);
+      if (window.matchMedia('(orientation: portrait), (max-width: 599px)').matches) setMobilePanel(null);
       gameIdRef.current = newGameId();
       const fresh = controllerRef.current.reset();
       setSnapshot(fresh);
@@ -391,6 +400,7 @@ export default function App() {
       }));
 
       resetClocksForControl(prefs.timeControl);
+      if (window.matchMedia('(orientation: portrait), (max-width: 599px)').matches) setMobilePanel(null);
       gameIdRef.current = newGameId();
       const fresh = controllerRef.current.reset(preset.fen);
       setSnapshot(fresh);
@@ -412,6 +422,7 @@ export default function App() {
       clearSelection();
 
       resetClocksForControl(prefs.timeControl);
+      if (window.matchMedia('(orientation: portrait), (max-width: 599px)').matches) setMobilePanel(null);
       gameIdRef.current = newGameId();
       const fresh = controllerRef.current.loadOpeningLine(entry.moves);
       setSnapshot(fresh);
@@ -435,6 +446,7 @@ export default function App() {
       setActiveEndgamePreset(null);
       clearSelection();
       resetClocksForControl(prefs.timeControl);
+      if (window.matchMedia('(orientation: portrait), (max-width: 599px)').matches) setMobilePanel(null);
       gameIdRef.current = newGameId();
       setSnapshot(res.snapshot);
       setScreen(res.snapshot.gameEnd ? 'gameover' : 'playing');
@@ -457,6 +469,7 @@ export default function App() {
       setActiveEndgamePreset(null);
       clearSelection();
       resetClocksForControl(prefs.timeControl);
+      if (window.matchMedia('(orientation: portrait), (max-width: 599px)').matches) setMobilePanel(null);
       gameIdRef.current = newGameId();
       setSnapshot(res.snapshot);
       setScreen(res.snapshot.gameEnd ? 'gameover' : 'playing');
@@ -932,7 +945,7 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col transition-colors duration-300"
+      className="game-shell w-full flex flex-col transition-colors duration-300"
       style={{
         backgroundColor: theme.pageBg,
         backgroundImage: theme.pageGradient,
@@ -1019,7 +1032,7 @@ export default function App() {
       </div>
 
       {/* Main Responsive 3-Zone Chess Arena */}
-      <main className="studio-arena flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 pb-6 pt-1 grid grid-cols-1 gap-4 items-start">
+      <main style={{ '--dock-bg': theme.pageBg } as React.CSSProperties} data-panel={mobilePanel ?? "none"} className="studio-arena flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 pb-6 pt-1 grid grid-cols-1 gap-4 items-start">
         {/* Left Dock: Match Controls & Full-Spectrum Color Studio */}
         <div className={`studio-settings-dock ${mobilePanel === 'settings' ? 'panel-active' : ''}`}>
           <StudioSidebar

@@ -100,10 +100,122 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
   }, [endgameCat, searchQuery]);
 
   return (
-    <div className="space-y-3.5">
-      {/* 1. Unified Paired Knowledge Hub: Live Phase | 60+ Openings | 42 Endgames */}
+    <div className="coach-stack">
       <section
-        className="rounded-xl overflow-hidden"
+        className="hint-card rounded-xl"
+        style={{
+          backgroundColor: theme.surfaceBg,
+          border: `1px solid ${theme.borderSubtle}`,
+        }}
+        aria-label="Phân tích chiến thuật Stockfish 19"
+      >
+        {/* Ultra-Clean Header with Sleek Sliding Switch (Zero Width Jump) */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Compass className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
+            <h2 className="text-sm font-semibold truncate" style={{ color: theme.textPrimary }}>
+              Gợi ý Stockfish 19
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onRequestHint}
+              disabled={!coachMode || analyzing}
+              aria-label="Phân tích lại nước đi tốt nhất"
+              title="Phân tích lại nước đi tốt nhất"
+              className={`flex items-center justify-center w-10 h-10 rounded-xl transition-opacity cursor-pointer ${
+                coachMode ? 'opacity-85 hover:opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
+              style={{
+                backgroundColor: theme.surfaceElevated,
+                color: theme.accent,
+                border: `1px solid ${theme.borderSubtle}`,
+              }}
+            >
+              <RefreshCw className={`w-4 h-4 ${analyzing ? 'animate-spin' : ''}`} />
+            </button>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={coachMode}
+              aria-label="Gợi ý Stockfish 19"
+              onClick={onToggleCoach}
+              className="hint-switch"
+              style={{ color: coachMode ? theme.accent : theme.textSecondary }}
+            >
+              <span>{coachMode ? 'Bật' : 'Tắt'}</span>
+              <span className="hint-track" style={{
+                backgroundColor: coachMode ? theme.accent : theme.borderStrong,
+              }}>
+                <span style={{ backgroundColor: coachMode ? theme.accentText : theme.textPrimary }} />
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Fixed-Height Analysis Footprint: ZERO Vertical Layout Jump when Toggling */}
+        <div
+          key={String(coachMode)}
+          className="hint-detail rounded-lg flex flex-col justify-between"
+          style={{
+            backgroundColor: theme.surfaceElevated,
+            border: `1px solid ${theme.borderSubtle}`,
+          }}
+        >
+          {coachMode ? (
+            <>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-mono-tabular font-semibold truncate" style={{ color: theme.textPrimary }}>
+                  {analyzing ? 'Stockfish đang tính toán...' : formatScoreText(coachAnalysis)}
+                </span>
+                {coachAnalysis?.bestMove && !analyzing && (
+                  <span
+                    className="font-mono-tabular font-bold whitespace-nowrap shrink-0"
+                    style={{ color: theme.coachArrowColor }}
+                  >
+                    Đề xuất: {coachAnalysis.bestMove.san}
+                  </span>
+                )}
+              </div>
+
+              <div className="min-h-[34px]">
+                {coachAnalysis?.motif && !analyzing ? (
+                  <p className="text-[11px] leading-snug " style={{ color: theme.textSecondary }}>
+                    <span className="font-semibold" style={{ color: theme.accent }}>
+                      {coachAnalysis.motif.titleVi}:
+                    </span>{' '}
+                    {coachAnalysis.motif.explanation}
+                  </p>
+                ) : (
+                  <p className="text-[11px]" style={{ color: theme.textMuted }}>
+                    Đang quét chiến thuật Ghim, Chĩa đôi, Xiên và nước đi tối ưu...
+                  </p>
+                )}
+              </div>
+
+              <p className="text-[10px] font-mono-tabular" style={{ color: theme.textMuted }}>
+                {!analyzing && coachAnalysis && coachAnalysis.depth > 0
+                  ? `${engineSource === 'stockfish-19-wasm' ? 'Stockfish 19 NNUE' : 'Engine cục bộ'} · Độ sâu ${coachAnalysis.depth} ply`
+                  : 'Stockfish 19 NNUE · Sẵn sàng'}
+              </p>
+            </>
+          ) : (
+            <div className="h-full flex flex-col justify-center">
+              <p className="text-xs font-medium" style={{ color: theme.textSecondary }}>
+                Chế độ gợi ý đang tắt
+              </p>
+              <p className="text-[11px] mt-1 leading-snug" style={{ color: theme.textMuted }}>
+                Bật gợi ý để xem nước đi đề xuất và đánh giá thế cờ.
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+      <section
+        className="library-card rounded-xl overflow-hidden"
         style={{
           backgroundColor: theme.surfaceBg,
           border: `1px solid ${theme.borderSubtle}`,
@@ -177,7 +289,7 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
         </div>
 
         {/* Paired Tab Content */}
-        <div className="p-3.5">
+        <div key={libraryTab} className="library-content chess-scroll">
           {libraryTab === 'live' && (
             <div className="space-y-2">
               <div
@@ -305,7 +417,7 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className="text-xs font-semibold truncate"
+                          className="text-sm font-semibold truncate"
                           style={{ color: isCurrent ? theme.accent : theme.textPrimary }}
                         >
                           {entry.name}
@@ -392,7 +504,7 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className="text-xs font-semibold truncate"
+                          className="text-sm font-semibold truncate"
                           style={{ color: isCurrent ? theme.accent : theme.textPrimary }}
                         >
                           {preset.viName}
@@ -401,130 +513,13 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
                           {preset.category}
                         </span>
                       </div>
-                      <p className="text-[11px] line-clamp-2 leading-snug" style={{ color: theme.textSecondary }}>
+                      <p className="text-[11px]  leading-snug" style={{ color: theme.textSecondary }}>
                         {preset.goal}
                       </p>
                     </button>
                   );
                 })}
               </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 2. Sleek Zero-Jump Stockfish 19 Coach Analysis Card */}
-      <section
-        className="rounded-xl p-3.5 space-y-2.5"
-        style={{
-          backgroundColor: theme.surfaceBg,
-          border: `1px solid ${theme.borderSubtle}`,
-        }}
-        aria-label="Phân tích chiến thuật Stockfish 19"
-      >
-        {/* Ultra-Clean Header with Sleek Sliding Switch (Zero Width Jump) */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Compass className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
-            <h2 className="text-xs font-semibold truncate" style={{ color: theme.textPrimary }}>
-              Gợi ý Stockfish 19
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onRequestHint}
-              aria-label="Phân tích lại nước đi tốt nhất"
-              title="Phân tích lại nước đi tốt nhất"
-              className={`flex items-center justify-center w-6 h-6 rounded-md transition-opacity cursor-pointer ${
-                coachMode ? 'opacity-85 hover:opacity-100' : 'opacity-0 pointer-events-none'
-              }`}
-              style={{
-                backgroundColor: theme.surfaceElevated,
-                color: theme.accent,
-                border: `1px solid ${theme.borderSubtle}`,
-              }}
-            >
-              <RefreshCw className={`w-3 h-3 ${analyzing ? 'animate-spin' : ''}`} />
-            </button>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={coachMode}
-              aria-label={coachMode ? 'Tắt gợi ý chiến thuật' : 'Bật gợi ý chiến thuật'}
-              onClick={onToggleCoach}
-              className="relative inline-flex items-center w-9 h-5 rounded-full transition-colors duration-200 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400"
-              style={{
-                backgroundColor: coachMode ? theme.accent : theme.surfaceElevated,
-                border: `1px solid ${coachMode ? theme.accent : theme.borderStrong}`,
-              }}
-            >
-              <span
-                className="w-3.5 h-3.5 rounded-full transition-transform duration-200"
-                style={{
-                  backgroundColor: coachMode ? theme.accentText : theme.textMuted,
-                  transform: coachMode ? 'translateX(17px)' : 'translateX(2px)',
-                }}
-              />
-            </button>
-          </div>
-        </div>
-
-        {/* Fixed-Height Analysis Footprint: ZERO Vertical Layout Jump when Toggling */}
-        <div
-          className="rounded-lg p-3 h-[96px] flex flex-col justify-between transition-opacity duration-200"
-          style={{
-            backgroundColor: theme.surfaceElevated,
-            border: `1px solid ${theme.borderSubtle}`,
-          }}
-        >
-          {coachMode ? (
-            <>
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-mono-tabular font-semibold truncate" style={{ color: theme.textPrimary }}>
-                  {analyzing ? 'Stockfish đang tính toán...' : formatScoreText(coachAnalysis)}
-                </span>
-                {coachAnalysis?.bestMove && !analyzing && (
-                  <span
-                    className="font-mono-tabular font-bold whitespace-nowrap shrink-0"
-                    style={{ color: theme.coachArrowColor }}
-                  >
-                    Đề xuất: {coachAnalysis.bestMove.san}
-                  </span>
-                )}
-              </div>
-
-              <div className="min-h-[34px]">
-                {coachAnalysis?.motif && !analyzing ? (
-                  <p className="text-[11px] leading-snug line-clamp-2" style={{ color: theme.textSecondary }}>
-                    <span className="font-semibold" style={{ color: theme.accent }}>
-                      {coachAnalysis.motif.titleVi} ({coachAnalysis.motif.titleEn}):
-                    </span>{' '}
-                    {coachAnalysis.motif.explanation}
-                  </p>
-                ) : (
-                  <p className="text-[11px]" style={{ color: theme.textMuted }}>
-                    Đang quét chiến thuật Ghim, Chĩa đôi, Xiên và nước đi tối ưu...
-                  </p>
-                )}
-              </div>
-
-              <p className="text-[10px] font-mono-tabular" style={{ color: theme.textMuted }}>
-                {!analyzing && coachAnalysis && coachAnalysis.depth > 0
-                  ? `${engineSource === 'stockfish-19-wasm' ? 'Stockfish 19 NNUE' : 'Engine cục bộ'} · Độ sâu ${coachAnalysis.depth} ply`
-                  : 'Stockfish 19 NNUE · Sẵn sàng'}
-              </p>
-            </>
-          ) : (
-            <div className="h-full flex flex-col justify-center">
-              <p className="text-xs font-medium" style={{ color: theme.textSecondary }}>
-                Chế độ gợi ý đang tắt
-              </p>
-              <p className="text-[11px] mt-1 leading-snug" style={{ color: theme.textMuted }}>
-                Gạt công tắc phía trên để hiện thanh ưu thế, mũi tên nước đi tốt nhất và phân tích đòn chiến thuật.
-              </p>
             </div>
           )}
         </div>
