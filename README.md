@@ -84,3 +84,11 @@ Trong **Actions → Android build → lần chạy → Artifacts**, tải `grand
 ## Giấy phép Stockfish
 
 Stockfish.js và Stockfish được phân phối theo GPLv3. Xem `LICENSE-Stockfish.txt` và `public/licenses/Stockfish-GPL-3.0.txt`. Tài liệu và mã nguồn tương ứng cho bộ máy đóng gói có tại [Stockfish.js v19.0.2](https://github.com/nmrugg/stockfish.js/tree/6ab3d63f7fe06d609b113f1caff2eac039542843) và [Stockfish](https://github.com/official-stockfish/Stockfish). Khi phân phối bản sửa đổi hoặc bản dựng mới, hãy thực hiện các nghĩa vụ cung cấp mã nguồn theo GPLv3.
+
+## Giao diện ván đấu
+
+Hai dòng ứng dụng Grandmaster Chess Studio và Grandmaster Xiangqi Studio dùng cùng cấu trúc giao diện ván đấu. Thanh trên có Xoay, Loa, Dừng/Tiếp tục, Chơi lại và Trang chủ. Bên cạnh bàn là ba bảng Thiết lập, Phân tích và Biên bản. Ở màn hình dọc hoặc chiều rộng nhỏ, bảng công cụ mở phía trên thanh tab và cuộn riêng.
+
+Các tệp `src/components/StudioShell.tsx`, `src/studio-shell.css`, `src/components/StudioHistory.tsx` và `src/components/StudioHistory.css` giữ bố cục và thành phần chung. Các bộ chuyển đổi trong `MoveHistoryPanel.tsx` cung cấp ký hiệu nước đi và thao tác riêng cho từng loại cờ. Màu sắc lấy từ chủ đề của từng ứng dụng. Khi sửa thành phần chung, cập nhật cùng thay đổi ở cả hai repository.
+
+Sau khi sửa giao diện, chạy `npm run lint`, `npm test` và `npm run android:sync`. Kiểm tra ba bảng, nút tạm dừng và thao tác xem lại nước đi ở cả hai hướng màn hình.

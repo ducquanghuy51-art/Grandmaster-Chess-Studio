@@ -1,6 +1,6 @@
+import { StudioHeader, StudioShell } from './components/StudioShell';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Color, Move, PieceSymbol, Square } from 'chess.js';
-import { Pause, Play, Home, RotateCcw, Volume2, VolumeX, RotateCw, SlidersHorizontal, Sparkles, History } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
@@ -95,8 +95,7 @@ export default function App() {
   const [records, setRecords] = useState(loadRecords);
   const gameIdRef = useRef(boot?.saved.gameId ?? newGameId());
   const [mobilePanel, setMobilePanel] = useState<'settings' | 'coach' | 'history' | null>(() =>
-    window.matchMedia('(pointer: coarse) and (orientation: landscape) and (min-width: 700px)').matches
-      ? 'coach' : null
+    window.matchMedia('(orientation: portrait), (max-width: 599px)').matches ? null : 'coach'
   );
   useEffect(() => {
     const compact = window.matchMedia('(orientation: portrait), (max-width: 599px)');
@@ -941,6 +940,7 @@ export default function App() {
     };
   };
 
+  const shellTheme = { surface: theme.surfaceBg, border: theme.borderSubtle, accent: theme.accent, ink: theme.accentText, text: theme.textPrimary, page: theme.pageBg };
   const paused = screen === 'paused';
   const topPlayer = getPlayerInfo(topColor);
   const bottomPlayer = getPlayerInfo(bottomColor);
@@ -954,51 +954,14 @@ export default function App() {
         color: theme.textPrimary,
       }}
     >
-      <header className="match-header" style={{
-        '--bar-bg': theme.surfaceBg, '--bar-border': theme.borderSubtle,
-        '--bar-accent': theme.accent, '--bar-ink': theme.accentText,
-      } as React.CSSProperties}>
-        <div className="match-brand font-display">
-          Grandmaster<span> Chess Studio</span>
-        </div>
-        <nav aria-label="Điều khiển ván cờ">
-          <button type="button" aria-label="Xoay bàn cờ" title="Xoay bàn cờ (F)"
-            onClick={() => setFlipped(v => !v)}>
-            <RotateCw /><span>Xoay</span>
-          </button>
-          <button type="button" aria-label="Âm thanh" aria-pressed={prefs.soundEnabled}
-            title={prefs.soundEnabled ? 'Tắt âm thanh (M)' : 'Bật âm thanh (M)'}
-            onClick={() => updatePrefs({ soundEnabled: !prefs.soundEnabled })}>
-            {prefs.soundEnabled ? <Volume2 /> : <VolumeX />}<span>Loa</span>
-          </button>
-          <button type="button" className="pause-control" data-resume={paused}
-            disabled={Boolean(snapshot.gameEnd)}
-            aria-label={paused ? 'Tiếp tục ván đấu' : 'Tạm dừng ván đấu'}
-            title={paused ? 'Tiếp tục (P)' : 'Tạm dừng (P)'}
-            onClick={() => paused ? setScreen('playing') : pauseGame()}>
-            {paused ? <Play fill="currentColor" /> : <Pause />}
-            <span>{paused ? 'Tiếp tục' : 'Dừng'}</span>
-          </button>
-          <button type="button" aria-label="Chơi lại từ đầu" title="Chơi lại từ đầu"
-            onClick={() => startNewGame()}>
-            <RotateCcw /><span>Chơi lại</span>
-          </button>
-          <button type="button" aria-label="Về màn hình chính" title="Về màn hình chính"
-            onClick={() => {
-              saveSession();
-              clearSelection();
-              setScreen('title');
-            }}>
-            <Home /><span>Trang chủ</span>
-          </button>
-        </nav>
-      </header>
+      <StudioHeader name="Chess" theme={shellTheme} paused={paused} finished={Boolean(snapshot.gameEnd)} sound={prefs.soundEnabled}
+        onFlip={() => setFlipped(v => !v)} onSound={() => updatePrefs({ soundEnabled: !prefs.soundEnabled })}
+        onPause={() => paused ? setScreen('playing') : pauseGame()} onRestart={() => startNewGame()}
+        onHome={() => { saveSession(); clearSelection(); setScreen('title'); }} />
 
       {/* Main Responsive 3-Zone Chess Arena */}
-      <main inert={paused} style={{ '--dock-bg': theme.pageBg } as React.CSSProperties} data-panel={mobilePanel ?? "none"} className="studio-arena flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 pb-6 pt-1 grid grid-cols-1 gap-4 items-start">
-        {/* Left Dock: Match Controls & Full-Spectrum Color Studio */}
-        <div className={`studio-settings-dock ${mobilePanel === 'settings' ? 'panel-active' : ''}`}>
-          <StudioSidebar
+      <StudioShell theme={shellTheme} panel={mobilePanel} onPanelChange={setMobilePanel} paused={paused} boardClass="gm-chess"
+        settings={<StudioSidebar
             prefs={prefs}
             theme={theme}
             onUpdatePrefs={updatePrefs}
@@ -1006,12 +969,8 @@ export default function App() {
             onResetColors={resetPieceColors}
             onNewGame={startNewGame}
             onFlipBoard={() => setFlipped((v) => !v)}
-          />
-        </div>
-
-        {/* Center Focal Anchor: Player Bars + Eval Bar + 8x8 Chessboard */}
-        <div className="studio-board-column flex flex-col items-center w-full">
-          <div className="w-full max-w-[650px] space-y-2.5">
+          />}
+        board={<div className="gm-board-content">
             {/* Top Player Strip (+ FIDE Tournament Clock when timed) */}
             <PlayerStrip
               name={topPlayer.name}
@@ -1102,31 +1061,8 @@ export default function App() {
               clockIncrementSec={Math.round((TIME_CONTROLS[prefs.timeControl]?.incrementMs ?? 0) / 1000)}
               theme={theme}
             />
-          </div>
-        </div>
-
-        {/* Right Dock: Paired ECO Opening & Endgame Library, Coach Insights & Move History */}
-        <nav className="studio-mobile-nav" aria-label="Công cụ ván đấu">
-          <div className="studio-mobile-summary">
-            <div><span>Ván đấu hiện tại</span><br />
-              <strong>{paused ? 'Đã tạm dừng' : snapshot.gameEnd ? 'Đã kết thúc' : snapshot.turn === 'w' ? 'Trắng đi' : 'Đen đi'}</strong>
-            </div>
-            <span>{snapshot.lastMove ? `Nước cuối · ${snapshot.lastMove.san}` : 'Vị trí xuất phát'}</span>
-          </div>
-          {([
-            ['settings', SlidersHorizontal, 'Thiết lập'],
-            ['coach', Sparkles, 'Phân tích'],
-            ['history', History, 'Biên bản'],
-          ] as const).map(([id, Icon, label]) => (
-            <button key={id} type="button" aria-pressed={mobilePanel === id}
-              onClick={() => setMobilePanel((current) => current === id ? null : id)}>
-              <Icon size={17} aria-hidden="true" /><span>{label}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="studio-analysis-dock flex flex-col gap-4">
-          <div className={`studio-coach-panel ${mobilePanel === 'coach' ? 'panel-active' : ''}`}>
-          <CoachPanel
+          </div>}
+        analysis={<CoachPanel
             phase={snapshot.phase}
             opening={snapshot.opening}
             endgame={snapshot.endgame}
@@ -1141,11 +1077,8 @@ export default function App() {
             onRequestHint={handleRequestHint}
             onLoadOpening={handleLoadOpening}
             onStartEndgame={startEndgamePreset}
-          />
-
-          </div>
-          <div className={`studio-history-panel ${mobilePanel === 'history' ? 'panel-active' : ''}`}>
-          <MoveHistoryPanel
+          />}
+        history={<MoveHistoryPanel
             history={snapshot.history}
             currentPly={snapshot.currentPly}
             canUndo={snapshot.canUndo}
@@ -1158,10 +1091,7 @@ export default function App() {
             onSmartUndo={handleSmartUndo}
             onOpenFenPgn={() => setShowFenPgnModal(true)}
             isAiMode={prefs.gameMode === 'ai'}
-          />
-          </div>
-        </div>
-      </main>
+          />} />
 
       {/* FEN / PGN Import & Export Studio Modal */}
       {showFenPgnModal && (

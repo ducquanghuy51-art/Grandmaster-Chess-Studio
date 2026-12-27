@@ -1,5 +1,6 @@
+import { StudioHintHeader } from './StudioShell';
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Compass, Flag, RefreshCw, Search } from 'lucide-react';
+import { BookOpen, Flag, Search } from 'lucide-react';
 import type { BoardTheme } from '../themes/boardThemes';
 import type {
   CoachAnalysis,
@@ -102,59 +103,15 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
   return (
     <div className="coach-stack">
       <section
-        className="hint-card rounded-xl"
+        className="hint-card gm-hint-card rounded-xl"
         style={{
           backgroundColor: theme.surfaceBg,
           border: `1px solid ${theme.borderSubtle}`,
         }}
         aria-label="Phân tích chiến thuật Stockfish 19"
       >
-        {/* Ultra-Clean Header with Sleek Sliding Switch (Zero Width Jump) */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Compass className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
-            <h2 className="text-sm font-semibold truncate" style={{ color: theme.textPrimary }}>
-              Gợi ý Stockfish 19
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onRequestHint}
-              disabled={!coachMode || analyzing}
-              aria-label="Phân tích lại nước đi tốt nhất"
-              title="Phân tích lại nước đi tốt nhất"
-              className={`flex items-center justify-center w-10 h-10 rounded-xl transition-opacity cursor-pointer ${
-                coachMode ? 'opacity-85 hover:opacity-100' : 'opacity-0 pointer-events-none'
-              }`}
-              style={{
-                backgroundColor: theme.surfaceElevated,
-                color: theme.accent,
-                border: `1px solid ${theme.borderSubtle}`,
-              }}
-            >
-              <RefreshCw className={`w-4 h-4 ${analyzing ? 'animate-spin' : ''}`} />
-            </button>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={coachMode}
-              aria-label="Gợi ý Stockfish 19"
-              onClick={onToggleCoach}
-              className="hint-switch"
-              style={{ color: coachMode ? theme.accent : theme.textSecondary }}
-            >
-              <span>{coachMode ? 'Bật' : 'Tắt'}</span>
-              <span className="hint-track" style={{
-                backgroundColor: coachMode ? theme.accent : theme.borderStrong,
-              }}>
-                <span style={{ backgroundColor: coachMode ? theme.accentText : theme.textPrimary }} />
-              </span>
-            </button>
-          </div>
-        </div>
+        <StudioHintHeader title="Gợi ý Stockfish 19" enabled={coachMode} busy={analyzing}
+          onToggle={onToggleCoach} onRefresh={onRequestHint} />
 
         {/* Fixed-Height Analysis Footprint: ZERO Vertical Layout Jump when Toggling */}
         <div
@@ -215,7 +172,7 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
         </div>
       </section>
       <section
-        className="library-card rounded-xl overflow-hidden"
+        className="library-card gm-library-card rounded-xl overflow-hidden"
         style={{
           backgroundColor: theme.surfaceBg,
           border: `1px solid ${theme.borderSubtle}`,
@@ -264,7 +221,7 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
             }}
           >
             <BookOpen className="w-3 h-3 shrink-0" />
-            <span>Khai cuộc ({OPENING_CATALOG.length})</span>
+            <span>Khai cuộc</span>
           </button>
 
           <button
@@ -284,7 +241,7 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
             }}
           >
             <Flag className="w-3 h-3 shrink-0" />
-            <span>Tàn cuộc ({ENDGAME_PRESETS.length})</span>
+            <span>Tàn cuộc</span>
           </button>
         </div>
 
